@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+.env
+*.log
+*.pid
+.DS_Store
+coverage/
+.nyc_output/
+*.sqlite
+*.db
+uv_mongo_data/

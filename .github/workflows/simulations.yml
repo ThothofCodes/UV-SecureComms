@@ -1,0 +1,32 @@
+name: Simulation & Demo Tests
+
+on:
+  schedule:
+    - cron: '0 2 * * 1'  # Run weekly on Mondays at 2 AM UTC
+  workflow_dispatch:  # Allows manual trigger
+
+jobs:
+  simulation-tests:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18.x'
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Run simulation tests
+      run: node simulation/run-simulation.js
+
+    - name: Run demo tests
+      run: |
+        npm run test:crypto
+        node demo/simulation.test.js
+        node demo/audit.test.js

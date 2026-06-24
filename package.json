@@ -1,0 +1,25 @@
+{
+  "name": "uv-secure-comms",
+  "version": "1.0.0",
+  "description": "UV — UltraViolet Secure Communications Platform",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:server": "cd packages/uv-server && npm run dev",
+    "dev:client": "cd packages/uv-client && npm start",
+    "test:crypto": "cd packages/uv-crypto && npm test",
+    "test:server": "cd packages/uv-server && npm test",
+    "test:client": "cd packages/uv-client && npm test",
+    "test:all": "npm run test:crypto && npm run test:server && npm run test:client",
+    "build": "npm run build --workspaces",
+    "lint": "eslint packages/*/src/**/*.js",
+    "test": "npm run test:all",
+    "check-status": "node scripts/check-status.js",
+    "ci:test": "npm run check-status && npm run test"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

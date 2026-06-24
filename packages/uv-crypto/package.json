@@ -1,0 +1,12 @@
+{
+  "name": "@uv/crypto",
+  "version": "1.0.0",
+  "description": "UV cryptographic primitives",
+  "main": "src/index.js",
+  "scripts": { "test": "node src/test/run-all.js" },
+  "dependencies": {
+    "tweetnacl": "^1.0.3",
+    "tweetnacl-util": "^0.15.1",
+    "uuid": "^9.0.1"
+  }
+}

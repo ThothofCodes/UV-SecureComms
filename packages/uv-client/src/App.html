@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>UV — UltraViolet Secure Communications</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,500;0,9..40,700;1,9..40,300&display=swap');
+
+  :root {
+    --navy:    #060e1a;
+    --dark:    #0d1826;
+    --panel:   #111e2f;
+    --card:    #162236;
+    --border:  #1d3050;
+    --teal:    #00d4c8;
+    --teal2:   #00ffe8;
+    --accent:  #7b61ff;
+    --amber:   #f59e0b;
+    --red:     #ef4444;
+    --green:   #22d3a4;
+    --text:    #d4e5f5;
+    --muted:   #5a7a9a;
+    --mono:    'Space Mono', monospace;
+    --sans:    'DM Sans', sans-serif;
+    --radius:  6px;
+    --shadow:  0 4px 32px rgba(0,0,0,.6);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; overflow: hidden; background: var(--navy); color: var(--text); font-family: var(--sans); }
+
+  /* ── Scrollbars ──────────────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--panel); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* ── Layout ──────────────────────────────────────────────────────────── */
+  #root { height: 100vh; display: flex; flex-direction: column; }
+
+  .uv-app { display: grid; grid-template-rows: 48px 1fr; height: 100vh; }
+
+  /* ── Topbar ──────────────────────────────────────────────────────────── */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; background: var(--dark);
+    border-bottom: 1px solid var(--border);
+    position: relative; z-index: 100;
+  }
+  .topbar-brand {
+    display: flex; align-items: center; gap: 10px;
+    font-family: var(--mono); font-size: 15px; font-weight: 700;
+    color: var(--teal); letter-spacing: .06em;
+  }
+  .topbar-brand svg { width: 22px; height: 22px; }
+  .topbar-status {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: .08em;
+  }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+  .status-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.5;} }
+  .topbar-actions { display: flex; gap: 6px; }
+
+  /* ── Main layout ─────────────────────────────────────────────────────── */
+  .main-layout {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ─────────────────────────────────────────────────────────── */
+  .sidebar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .sidebar-title {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    color: var(--muted); text-transform: uppercase;
+  }
+  .sidebar-search {
+    margin: 10px 12px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); display: flex; align-items: center; gap: 8px; padding: 0 10px;
+  }
+  .sidebar-search input {
+    flex: 1; background: none; border: none; outline: none; color: var(--text);
+    font-family: var(--sans); font-size: 13px; padding: 7px 0;
+  }
+  .sidebar-search input::placeholder { color: var(--muted); }
+  .contacts-list { flex: 1; overflow-y: auto; }
+  .contact-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,.03);
+    transition: background .12s;
+    position: relative;
+  }
+  .contact-item:hover { background: var(--card); }
+  .contact-item.active { background: var(--card); border-left: 2px solid var(--teal); padding-left: 12px; }
+  .contact-item.cic-pass { border-left: 2px solid var(--green); padding-left: 12px; }
+  .contact-item.cic-fail { border-left: 2px solid var(--red); padding-left: 12px; }
+  .contact-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--teal));
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 13px; font-weight: 700; color: #fff;
+    flex-shrink: 0; position: relative;
+  }
+  .contact-avatar .cic-badge {
+    position: absolute; bottom: -2px; right: -2px;
+    width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--panel);
+  }
+  .contact-avatar .cic-badge.pass { background: var(--green); }
+  .contact-avatar .cic-badge.fail { background: var(--red); }
+  .contact-avatar .cic-badge.pending { background: var(--amber); animation: pulse 1s infinite; }
+  .contact-info { flex: 1; min-width: 0; }
+  .contact-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .contact-preview { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .contact-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
+  .contact-time { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+  .unread-badge {
+    background: var(--teal); color: var(--navy);
+    font-family: var(--mono); font-size: 9px; font-weight: 700;
+    border-radius: 10px; padding: 1px 5px; min-width: 16px; text-align: center;
+  }
+
+  /* ── Identity card ───────────────────────────────────────────────────── */
+  .identity-card {
+    margin: 10px 12px; background: var(--card);
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px;
+  }
+  .identity-label { font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: .1em; margin-bottom: 4px; }
+  .identity-addr {
+    font-family: var(--mono); font-size: 10px; color: var(--teal);
+    word-break: break-all; line-height: 1.4;
+  }
+
+  /* ── Chat area ───────────────────────────────────────────────────────── */
+  .chat-area { display: flex; flex-direction: column; overflow: hidden; background: var(--navy); }
+
+  /* ── Chat header ─────────────────────────────────────────────────────── */
+  .chat-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 18px; background: var(--dark);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .chat-header-info { flex: 1; }
+  .chat-header-name { font-size: 14px; font-weight: 600; }
+  .chat-header-addr { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+  .chat-header-actions { display: flex; gap: 6px; }
+
+  /* ── CIC Banner ──────────────────────────────────────────────────────── */
+  .cic-banner {
+    margin: 10px 18px;
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-family: var(--mono); font-size: 11px;
+    display: flex; align-items: flex-start; gap: 10px;
+    flex-shrink: 0;
+  }
+  .cic-banner.pending  { background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.3); color: var(--amber); }
+  .cic-banner.running  { background: rgba(123,97,255,.08); border: 1px solid rgba(123,97,255,.3); color: #a78bfa; }
+  .cic-banner.pass     { background: rgba(34,211,164,.08); border: 1px solid rgba(34,211,164,.3); color: var(--green); }
+  .cic-banner.fail     { background: rgba(239,68,68,.08);  border: 1px solid rgba(239,68,68,.3);  color: var(--red); }
+  .cic-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .cic-body { flex: 1; }
+  .cic-title { font-weight: 700; letter-spacing: .05em; margin-bottom: 3px; }
+  .cic-stages { display: flex; gap: 4px; margin-top: 6px; }
+  .cic-stage {
+    width: 28px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.1);
+    transition: background .3s;
+  }
+  .cic-stage.done    { background: var(--green); }
+  .cic-stage.active  { background: var(--amber); animation: pulse 1s infinite; }
+  .cic-stage.fail    { background: var(--red); }
+
+  /* ── Messages ────────────────────────────────────────────────────────── */
+  .messages-area {
+    flex: 1; overflow-y: auto; padding: 16px 18px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .msg-day-divider {
+    text-align: center; padding: 10px 0;
+    font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: .1em;
+  }
+  .msg-row {
+    display: flex; gap: 8px; align-items: flex-end;
+    margin-bottom: 2px;
+  }
+  .msg-row.mine { flex-direction: row-reverse; }
+  .msg-avatar-sm {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--teal));
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 9px; color: #fff;
+    flex-shrink: 0;
+  }
+  .msg-bubble-wrap { display: flex; flex-direction: column; max-width: 65%; }
+  .msg-row.mine .msg-bubble-wrap { align-items: flex-end; }
+  .msg-bubble {
+    padding: 8px 12px; border-radius: 10px;
+    font-size: 13px; line-height: 1.5;
+    word-break: break-word; position: relative;
+  }
+  .msg-bubble.theirs {
+    background: var(--card); border: 1px solid var(--border);
+    border-bottom-left-radius: 3px; color: var(--text);
+  }
+  .msg-bubble.mine {
+    background: linear-gradient(135deg, #1a2f5a, #162447);
+    border: 1px solid rgba(0,212,200,.25);
+    border-bottom-right-radius: 3px; color: var(--text);
+  }
+  .msg-meta {
+    display: flex; align-items: center; gap: 5px;
+    padding: 2px 2px 0;
+    font-family: var(--mono); font-size: 9px; color: var(--muted);
+  }
+  .msg-row.mine .msg-meta { flex-direction: row-reverse; }
+  .msg-status { font-size: 11px; }
+  .msg-status.sent     { color: var(--muted); }
+  .msg-status.delivered{ color: var(--teal); }
+  .msg-status.read     { color: var(--green); }
+  .msg-encrypted-tag {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-family: var(--mono); font-size: 8px; color: var(--teal);
+    background: rgba(0,212,200,.08); border: 1px solid rgba(0,212,200,.2);
+    border-radius: 3px; padding: 1px 4px;
+  }
+  .system-msg {
+    text-align: center; padding: 6px 12px;
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    background: rgba(255,255,255,.02); border-radius: 4px;
+    border: 1px solid var(--border); margin: 4px auto; max-width: 380px;
+  }
+  .system-msg.security { color: var(--teal); border-color: rgba(0,212,200,.2); background: rgba(0,212,200,.04); }
+  .system-msg.warning  { color: var(--amber); border-color: rgba(245,158,11,.2); background: rgba(245,158,11,.04); }
+  .system-msg.danger   { color: var(--red); border-color: rgba(239,68,68,.2); background: rgba(239,68,68,.04); }
+
+  /* ── Composer ────────────────────────────────────────────────────────── */
+  .composer {
+    padding: 12px 18px; background: var(--dark);
+    border-top: 1px solid var(--border); flex-shrink: 0;
+  }
+  .composer-row { display: flex; align-items: flex-end; gap: 10px; }
+  .composer-input-wrap {
+    flex: 1; background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 14px; display: flex; align-items: flex-end; gap: 8px;
+    transition: border-color .2s;
+  }
+  .composer-input-wrap:focus-within { border-color: var(--teal); }
+  .composer-input-wrap.blocked { opacity: .5; pointer-events: none; }
+  .composer-input {
+    flex: 1; background: none; border: none; outline: none;
+    color: var(--text); font-family: var(--sans); font-size: 13px;
+    resize: none; max-height: 120px; line-height: 1.5;
+  }
+  .composer-input::placeholder { color: var(--muted); }
+  .composer-actions { display: flex; gap: 6px; }
+  .composer-enc-badge {
+    display: flex; align-items: center; gap: 5px;
+    font-family: var(--mono); font-size: 9px; color: var(--teal);
+    padding: 4px 0; letter-spacing: .06em;
+  }
+
+  /* ── Buttons ─────────────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 7px 14px; border-radius: var(--radius);
+    font-family: var(--sans); font-size: 13px; font-weight: 500;
+    cursor: pointer; border: none; transition: all .15s; text-decoration: none;
+  }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-primary { background: var(--teal); color: var(--navy); }
+  .btn-primary:hover:not(:disabled) { background: var(--teal2); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover:not(:disabled) { color: var(--text); border-color: var(--text); }
+  .btn-danger { background: rgba(239,68,68,.15); color: var(--red); border: 1px solid rgba(239,68,68,.3); }
+  .btn-icon {
+    width: 32px; height: 32px; padding: 0;
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--muted); border-radius: var(--radius);
+  }
+  .btn-icon:hover { color: var(--text); border-color: var(--text); }
+  .btn-send {
+    width: 38px; height: 38px; padding: 0; border-radius: 50%;
+    background: var(--teal); color: var(--navy); border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .15s;
+  }
+  .btn-send:hover { background: var(--teal2); transform: scale(1.05); }
+  .btn-send:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+  /* ── Empty / Welcome ─────────────────────────────────────────────────── */
+  .welcome-pane {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px;
+    text-align: center; color: var(--muted);
+  }
+  .welcome-logo { font-size: 56px; color: var(--teal); filter: drop-shadow(0 0 20px var(--teal)); }
+  .welcome-title { font-family: var(--mono); font-size: 20px; color: var(--text); letter-spacing: .06em; }
+  .welcome-sub { font-size: 13px; max-width: 340px; line-height: 1.6; }
+  .welcome-badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 4px; }
+  .welcome-badge {
+    font-family: var(--mono); font-size: 9px; letter-spacing: .08em;
+    padding: 3px 8px; border-radius: 3px;
+    border: 1px solid var(--border); color: var(--muted);
+  }
+  .welcome-badge.lit { border-color: rgba(0,212,200,.4); color: var(--teal); background: rgba(0,212,200,.06); }
+
+  /* ── Setup / Auth screen ─────────────────────────────────────────────── */
+  .auth-screen {
+    height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: var(--navy);
+    background-image: radial-gradient(ellipse at 20% 50%, rgba(0,212,200,.04) 0%, transparent 60%),
+                      radial-gradient(ellipse at 80% 20%, rgba(123,97,255,.04) 0%, transparent 60%);
+  }
+  .auth-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 40px; max-width: 440px; width: 100%;
+    box-shadow: var(--shadow);
+  }
+  .auth-logo { font-family: var(--mono); font-size: 32px; color: var(--teal); letter-spacing: .1em; margin-bottom: 6px; }
+  .auth-tagline { font-size: 13px; color: var(--muted); margin-bottom: 32px; }
+  .auth-section { margin-bottom: 20px; }
+  .auth-label { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: .1em; margin-bottom: 6px; display: block; }
+  .auth-input {
+    width: 100%; background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 10px 12px;
+    color: var(--text); font-family: var(--sans); font-size: 13px; outline: none;
+    transition: border-color .15s;
+  }
+  .auth-input:focus { border-color: var(--teal); }
+  .auth-input.mono { font-family: var(--mono); font-size: 11px; word-break: break-all; }
+  .auth-hint { font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+  .auth-cta { width: 100%; margin-top: 8px; padding: 12px; font-size: 14px; }
+  .auth-divider { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--muted); font-size: 11px; }
+  .auth-divider::before, .auth-divider::after { content:''; flex:1; height:1px; background: var(--border); }
+
+  /* ── Security info pane ──────────────────────────────────────────────── */
+  .security-pane {
+    padding: 12px 18px;
+    background: rgba(0,212,200,.03); border-bottom: 1px solid rgba(0,212,200,.12);
+    font-size: 11px; color: var(--muted);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .security-pane a { color: var(--teal); cursor: pointer; }
+
+  /* ── Modal ───────────────────────────────────────────────────────────── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.75);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000; backdrop-filter: blur(4px);
+  }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 28px; max-width: 420px; width: 90%;
+    box-shadow: var(--shadow);
+  }
+  .modal-title { font-family: var(--mono); font-size: 14px; color: var(--teal); margin-bottom: 12px; letter-spacing: .06em; }
+  .modal-body { font-size: 13px; line-height: 1.6; color: var(--muted); margin-bottom: 20px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .safety-numbers {
+    font-family: var(--mono); font-size: 16px; letter-spacing: .15em;
+    color: var(--teal); text-align: center; padding: 16px;
+    background: var(--card); border-radius: var(--radius);
+    border: 1px solid rgba(0,212,200,.25); line-height: 2;
+    word-break: break-all;
+  }
+
+  /* ── Spinners / Loaders ──────────────────────────────────────────────── */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.15); border-top-color: var(--teal); border-radius: 50%; animation: spin .7s linear infinite; }
+
+  /* ── Typing indicator ────────────────────────────────────────────────── */
+  .typing-indicator { display: flex; gap: 3px; align-items: center; padding: 4px; }
+  .typing-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); animation: typingBounce 1.2s infinite; }
+  .typing-dot:nth-child(2) { animation-delay: .2s; }
+  .typing-dot:nth-child(3) { animation-delay: .4s; }
+  @keyframes typingBounce { 0%,60%,100%{transform:translateY(0);} 30%{transform:translateY(-5px);} }
+
+  /* ── Utilities ───────────────────────────────────────────────────────── */
+  .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flex { display: flex; }
+  .flex-col { flex-direction: column; }
+  .gap-2 { gap: 8px; }
+  .grow { flex: 1; }
+  .text-teal { color: var(--teal); }
+  .text-muted { color: var(--muted); }
+  .text-green { color: var(--green); }
+  .text-red { color: var(--red); }
+  .text-amber { color: var(--amber); }
+  .mono { font-family: var(--mono); }
+  .fs-10 { font-size: 10px; }
+  .fs-11 { font-size: 11px; }
+  .fs-12 { font-size: 12px; }
+  .fw-600 { font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="module">
+// ─── UV Client App ─────────────────────────────────────────────────────────
+// Full React-free implementation for artifact compatibility.
+// All state is managed in a reactive store pattern.
+
+const UV_SERVER = 'http://localhost:4000';
+const UV_WS     = 'ws://localhost:4000/relay';
+
+// ─── State store ───────────────────────────────────────────────────────────
+const state = {
+  view:       'auth',        // auth | app
+  identity:   null,          // { uvAddress, uploadBundle }
+  token:      null,
+  wsConnected: false,
+  activeContact: null,
+  contacts: [
+    {
+      uvAddress: 'uv1:4hQwDemoContactAliceSample00001',
+      displayName: 'Alice Njoroge',
+      initials: 'AN',
+      cicStatus: 'pass',     // pending | running | pass | fail
+      cicStage: 6,
+      unread: 3,
+      lastMsg: 'CIC channel verified ✓',
+      lastTime: '14:32',
+      messages: [
+        { id: 1, mine: false, text: 'UV channel handshake complete. All 6 CIC stages passed.', time: '14:29', status: 'read', type: 'system_security' },
+        { id: 2, mine: false, text: 'Hey! This is a fully E2EE message. The server sees only ciphertext.', time: '14:30', status: 'read' },
+        { id: 3, mine: true,  text: 'Received and decrypted successfully. Forward secrecy active.', time: '14:31', status: 'delivered' },
+        { id: 4, mine: false, text: 'Safety numbers verified out-of-band. Connection is clean.', time: '14:32', status: 'read' },
+      ],
+    },
+    {
+      uvAddress: 'uv1:9pXwDemoContactBobSample00002',
+      displayName: 'Bob Asante',
+      initials: 'BA',
+      cicStatus: 'pending',
+      cicStage: 0,
+      unread: 0,
+      lastMsg: 'CIC check required',
+      lastTime: '09:15',
+      messages: [],
+    },
+    {
+      uvAddress: 'uv1:3rTwDemoContactCarolSample003',
+      displayName: 'Carol Mwangi',
+      initials: 'CM',
+      cicStatus: 'running',
+      cicStage: 3,
+      unread: 1,
+      lastMsg: 'Verifying channel integrity…',
+      lastTime: 'Now',
+      messages: [
+        { id: 1, mine: false, text: 'CIC Stage 3 in progress — Transport Layer Integrity Check…', time: 'Now', status: 'read', type: 'system_cic' },
+      ],
+    },
+  ],
+  showSafetyNumbers: false,
+  showAddContact: false,
+  newContactAddr: '',
+  composerText: '',
+  msgCounter: 100,
+};
+
+// ─── Render engine ────────────────────────────────────────────────────────
+function render() {
+  const root = document.getElementById('root');
+  root.innerHTML = '';
+  if (state.view === 'auth') {
+    root.appendChild(renderAuthScreen());
+  } else {
+    root.appendChild(renderApp());
+  }
+}
+
+// ─── Icons (inline SVG) ───────────────────────────────────────────────────
+const icons = {
+  logo: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12,2 22,8.5 22,15.5 12,22 2,15.5 2,8.5"/><circle cx="12" cy="12" r="3"/></svg>`,
+  lock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+  send: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22,2 15,22 11,13 2,9"/></svg>`,
+  shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+  key: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2L11.5 11.5"/><path d="M15 5l1.5 1.5-3 3"/></svg>`,
+  check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="12" height="12"><polyline points="20,6 9,17 4,12"/></svg>`,
+  checkcheck:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="17,6 9,17 4,12"/><polyline points="21,6 13,17"/></svg>`,
+  phone: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 10.81a19.79 19.79 0 01-3.07-8.69A2 2 0 012.18 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.09a16 16 0 006 6l.62-.52a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>`,
+  video: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polygon points="23,7 16,12 23,17 23,7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>`,
+  plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+  search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13" style="color:var(--muted)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
+  info: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`,
+  x: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+};
+
+function el(tag, props={}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'html') e.innerHTML = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2).toLowerCase(), v);
+    else e.setAttribute(k, v);
+  }
+  for (const c of children.flat()) {
+    if (c == null) continue;
+    e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return e;
+}
+
+function svgEl(svgStr) {
+  const wrap = document.createElement('span');
+  wrap.innerHTML = svgStr;
+  return wrap.firstElementChild;
+}
+
+// ─── Auth screen ──────────────────────────────────────────────────────────
+function renderAuthScreen() {
+  const wrap = el('div', { class: 'auth-screen' });
+  const card = el('div', { class: 'auth-card' });
+
+  const logo = el('div', { class: 'auth-logo', html: '⬡ UV' });
+  const tagline = el('p', { class: 'auth-tagline' }, 'UltraViolet Secure Communications — Zero-Trust P2P');
+
+  // Address display (generated)
+  const demoAddr = 'uv1:7xKqm9rPd3Yjn2WvL8cNhEeU4tFbSoA1mZiQg6pXwRsYkV';
+  const addrSection = el('div', { class: 'auth-section' },
+    el('label', { class: 'auth-label' }, '⊕ YOUR UV ADDRESS (GENERATED ON DEVICE)'),
+    el('div', { class: 'auth-input mono', style: 'word-break:break-all;line-height:1.6;padding:12px;font-size:10px;color:var(--teal)' }, demoAddr),
+    el('p', { class: 'auth-hint' }, 'Your identity key was generated locally. The server cannot read your messages.')
+  );
+
+  const feats = el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px' });
+  ['E2EE', 'Forward Secret', 'Sealed Sender', 'Post-Quantum', 'Zero-Knowledge', 'CIC Protocol'].forEach(f => {
+    feats.appendChild(el('span', {
+      style:'font-family:var(--mono);font-size:9px;padding:3px 7px;border-radius:3px;border:1px solid rgba(0,212,200,.3);color:var(--teal);letter-spacing:.06em'
+    }, f));
+  });
+
+  const registerBtn = el('button', { class: 'btn btn-primary auth-cta', onClick: handleRegister },
+    el('span', { html: icons.shield }), 'Generate Identity & Connect'
+  );
+
+  const divider = el('div', { class: 'auth-divider' }, 'or enter existing session token');
+
+  const tokenInput = el('input', {
+    class: 'auth-input', type: 'text',
+    placeholder: 'Paste JWT session token…',
+    style: 'margin-bottom:8px'
+  });
+
+  const loginBtn = el('button', {
+    class: 'btn btn-ghost', style: 'width:100%;justify-content:center',
+    onClick: () => {
+      if (tokenInput.value.trim()) {
+        state.token = tokenInput.value.trim();
+        state.identity = { uvAddress: demoAddr };
+        state.view = 'app';
+        render();
+      }
+    }
+  }, 'Sign In with Token');
+
+  card.append(logo, tagline, addrSection, feats, registerBtn, divider, tokenInput, loginBtn);
+  wrap.appendChild(card);
+  return wrap;
+}
+
+function handleRegister() {
+  // Demo: simulate registration
+  state.identity = { uvAddress: 'uv1:7xKqm9rPd3Yjn2WvL8cNhEeU4tFbSoA1mZiQg6pXwRsYkV' };
+  state.token    = 'demo_jwt_token';
+  state.view     = 'app';
+  render();
+}
+
+// ─── Main App ──────────────────────────────────────────────────────────────
+function renderApp() {
+  const app = el('div', { class: 'uv-app' });
+  app.appendChild(renderTopbar());
+  const layout = el('div', { class: 'main-layout' });
+  layout.appendChild(renderSidebar());
+  layout.appendChild(renderChatArea());
+  app.appendChild(layout);
+
+  if (state.showSafetyNumbers) app.appendChild(renderSafetyModal());
+  if (state.showAddContact)   app.appendChild(renderAddContactModal());
+
+  return app;
+}
+
+// ─── Topbar ───────────────────────────────────────────────────────────────
+function renderTopbar() {
+  const bar = el('div', { class: 'topbar' });
+
+  const brand = el('div', { class: 'topbar-brand' },
+    el('span', { html: icons.logo }),
+    el('span', {}, 'UV')
+  );
+
+  const status = el('div', { class: 'topbar-status' },
+    el('div', { class: `status-dot ${state.wsConnected ? 'connected' : ''}` }),
+    el('span', {}, state.wsConnected ? 'RELAY CONNECTED' : 'OFFLINE')
+  );
+
+  const actions = el('div', { class: 'topbar-actions' });
+
+  // Simulate WS connect toggle
+  const connBtn = el('button', {
+    class: 'btn btn-ghost', style: 'font-size:11px;padding:4px 10px;font-family:var(--mono)',
+    onClick: () => {
+      state.wsConnected = !state.wsConnected;
+      render();
+    }
+  }, state.wsConnected ? '◼ Disconnect' : '▶ Connect');
+  actions.appendChild(connBtn);
+
+  bar.append(brand, status, actions);
+  return bar;
+}
+
+// ─── Sidebar ──────────────────────────────────────────────────────────────
+function renderSidebar() {
+  const sb = el('div', { class: 'sidebar' });
+
+  // Header
+  const hdr = el('div', { class: 'sidebar-header' },
+    el('span', { class: 'sidebar-title' }, 'CONVERSATIONS'),
+    el('button', {
+      class: 'btn btn-icon', style: 'width:26px;height:26px;',
+      html: icons.plus,
+      onClick: () => { state.showAddContact = true; render(); }
+    })
+  );
+
+  // Search
+  const search = el('div', { class: 'sidebar-search' },
+    el('span', { html: icons.search }),
+    el('input', { type: 'text', placeholder: 'Search contacts…' })
+  );
+
+  // Contacts
+  const list = el('div', { class: 'contacts-list' });
+  state.contacts.forEach(c => {
+    const item = el('div', {
+      class: `contact-item${state.activeContact?.uvAddress === c.uvAddress ? ' active' : ''}`,
+      onClick: () => { state.activeContact = c; render(); }
+    });
+
+    // Avatar with CIC badge
+    const avatar = el('div', { class: 'contact-avatar' }, c.initials);
+    if (c.cicStatus !== 'pending') {
+      const badge = el('div', {
+        class: `cic-badge ${c.cicStatus === 'pass' ? 'pass' : c.cicStatus === 'fail' ? 'fail' : 'pending'}`
+      });
+      avatar.appendChild(badge);
+    }
+
+    const info = el('div', { class: 'contact-info' },
+      el('div', { class: 'contact-name' }, c.displayName),
+      el('div', { class: 'contact-preview' }, c.lastMsg)
+    );
+
+    const meta = el('div', { class: 'contact-meta' },
+      el('div', { class: 'contact-time' }, c.lastTime)
+    );
+    if (c.unread > 0) meta.appendChild(el('div', { class: 'unread-badge' }, String(c.unread)));
+
+    item.append(avatar, info, meta);
+    list.appendChild(item);
+  });
+
+  // Identity card
+  const idCard = el('div', { class: 'identity-card' },
+    el('div', { class: 'identity-label' }, '⬡ YOUR IDENTITY'),
+    el('div', { class: 'identity-addr' }, state.identity?.uvAddress || '—')
+  );
+
+  sb.append(hdr, search, list, idCard);
+  return sb;
+}
+
+// ─── Chat area ────────────────────────────────────────────────────────────
+function renderChatArea() {
+  const area = el('div', { class: 'chat-area' });
+
+  if (!state.activeContact) {
+    area.appendChild(renderWelcome());
+    return area;
+  }
+
+  const c = state.activeContact;
+  area.appendChild(renderChatHeader(c));
+
+  // Security info bar
+  const secBar = el('div', { class: 'security-pane' },
+    el('span', { html: icons.lock }),
+    el('span', {}, 'Messages are end-to-end encrypted with AES-256-GCM + ChaCha20-Poly1305 dual cipher. '),
+    el('a', { onClick: () => { state.showSafetyNumbers = true; render(); } }, 'Verify safety numbers')
+  );
+  area.appendChild(secBar);
+
+  // CIC banner
+  area.appendChild(renderCICBanner(c));
+
+  // Messages
+  area.appendChild(renderMessages(c));
+
+  // Composer
+  area.appendChild(renderComposer(c));
+
+  return area;
+}
+
+function renderChatHeader(c) {
+  const cicColors = { pass: 'var(--green)', running: 'var(--amber)', fail: 'var(--red)', pending: 'var(--muted)' };
+  const hdr = el('div', { class: 'chat-header' });
+
+  const avatar = el('div', { class: 'contact-avatar', style: 'width:32px;height:32px;font-size:11px;flex-shrink:0' }, c.initials);
+  const info = el('div', { class: 'chat-header-info' },
+    el('div', { class: 'chat-header-name' }, c.displayName),
+    el('div', { class: 'chat-header-addr' }, c.uvAddress.slice(0,30) + '…')
+  );
+
+  const actions = el('div', { class: 'chat-header-actions' });
+  const cicStatus = el('span', {
+    style: `font-family:var(--mono);font-size:9px;color:${cicColors[c.cicStatus]};letter-spacing:.08em;margin-right:4px`
+  }, `CIC:${c.cicStatus.toUpperCase()}`);
+
+  const safetyBtn = el('button', {
+    class: 'btn btn-icon', html: icons.shield, title: 'Safety Numbers',
+    onClick: () => { state.showSafetyNumbers = true; render(); }
+  });
+  const callBtn  = el('button', { class: 'btn btn-icon', html: icons.phone, title: 'Voice Call' });
+  const videoBtn = el('button', { class: 'btn btn-icon', html: icons.video, title: 'Video Call' });
+  actions.append(cicStatus, safetyBtn, callBtn, videoBtn);
+
+  hdr.append(avatar, info, actions);
+  return hdr;
+}
+
+function renderCICBanner(c) {
+  const configs = {
+    pending: {
+      cls: 'pending', icon: '○',
+      title: 'CIC CHECK REQUIRED',
+      msg: 'No secure channel established. Initiate a Channel Integrity Check before sending messages.',
+      btn: true, btnText: 'Run CIC (6 Stages)',
+    },
+    running: {
+      cls: 'running', icon: '◎',
+      title: `CHANNEL INTEGRITY CHECK — STAGE ${c.cicStage}/6`,
+      msg: getCICStageDesc(c.cicStage),
+      btn: false,
+    },
+    pass: {
+      cls: 'pass', icon: '✓',
+      title: 'CHANNEL VERIFIED — ALL 6 CIC STAGES PASSED',
+      msg: 'Payload datapath is open. All 6 stages completed: Liveness · Key Binding · Transport · Key Agreement · Replay Guard · Mutual Attestation.',
+      btn: false,
+    },
+    fail: {
+      cls: 'fail', icon: '✗',
+      title: 'CIC ABORTED — CHANNEL COMPROMISED',
+      msg: 'A security anomaly was detected during the Channel Integrity Check. Key material zeroed. Connection refused for your protection.',
+      btn: true, btnText: 'Retry CIC',
+    },
+  };
+
+  const cfg = configs[c.cicStatus];
+  const banner = el('div', { class: `cic-banner ${cfg.cls}` });
+  const icon = el('div', { class: 'cic-icon' }, cfg.icon);
+  const body = el('div', { class: 'cic-body' });
+  const title = el('div', { class: 'cic-title' }, cfg.title);
+  const msg   = el('div', { style: 'font-size:10px;opacity:.8;margin-top:2px' }, cfg.msg);
+  body.append(title, msg);
+
+  // Stage progress dots
+  if (c.cicStatus === 'running' || c.cicStatus === 'pass') {
+    const stages = el('div', { class: 'cic-stages' });
+    for (let i = 1; i <= 6; i++) {
+      const s = el('div', {
+        class: `cic-stage ${i < c.cicStage ? 'done' : i === c.cicStage && c.cicStatus === 'running' ? 'active' : i <= c.cicStage ? 'done' : ''}`
+      });
+      stages.appendChild(s);
+    }
+    body.appendChild(stages);
+  }
+
+  if (cfg.btn) {
+    const btn = el('button', {
+      class: 'btn btn-ghost', style: 'margin-top:8px;font-family:var(--mono);font-size:10px;padding:5px 12px',
+      onClick: () => runCICDemo(c)
+    }, cfg.btnText);
+    body.appendChild(btn);
+  }
+
+  banner.append(icon, body);
+  return banner;
+}
+
+function getCICStageDesc(stage) {
+  const descs = {
+    1: 'Stage 1/6: Endpoint Liveness & Proof-of-Device — verifying peer UUID and timestamp.',
+    2: 'Stage 2/6: Identity Key Binding Verification — computing Key Binding Proof (KBP).',
+    3: 'Stage 3/6: Transport Layer Integrity Check — exchanging Channel Fingerprints via OOB channel.',
+    4: 'Stage 4/6: Cryptographic Key Agreement — X3DH + Kyber-1024 hybrid key exchange.',
+    5: 'Stage 5/6: Replay & Freshness Guard — checking nonces against replay cache.',
+    6: 'Stage 6/6: Mutual Attestation — exchanging CIC Attestation Tokens (CAT).',
+  };
+  return descs[stage] || '';
+}
+
+function runCICDemo(c) {
+  c.cicStatus = 'running';
+  c.cicStage  = 1;
+  render();
+
+  let stage = 1;
+  const timer = setInterval(() => {
+    stage++;
+    c.cicStage = stage;
+    if (stage > 6) {
+      clearInterval(timer);
+      c.cicStatus = 'pass';
+      c.lastMsg = 'CIC channel verified ✓';
+      c.messages.unshift({
+        id: ++state.msgCounter,
+        mine: false, type: 'system_security',
+        text: '⟦ UV ⟧ Channel Integrity Check complete — all 6 stages passed. Payload datapath open.',
+        time: new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }),
+        status: 'read',
+      });
+    }
+    render();
+  }, 600);
+}
+
+function renderMessages(c) {
+  const area = el('div', { class: 'messages-area' });
+  area.appendChild(el('div', { class: 'msg-day-divider' }, 'TODAY · ' + new Date().toLocaleDateString().toUpperCase()));
+
+  c.messages.forEach(m => {
+    if (m.type === 'system_security' || m.type === 'system_cic') {
+      area.appendChild(el('div', { class: `system-msg ${m.type === 'system_security' ? 'security' : ''}` }, m.text));
+      return;
+    }
+    const row = el('div', { class: `msg-row${m.mine ? ' mine' : ''}` });
+
+    if (!m.mine) {
+      const av = el('div', { class: 'msg-avatar-sm' }, c.initials.charAt(0));
+      row.appendChild(av);
+    }
+
+    const wrap = el('div', { class: 'msg-bubble-wrap' });
+    const bubble = el('div', { class: `msg-bubble ${m.mine ? 'mine' : 'theirs'}` }, m.text);
+
+    // Encrypted tag on mine
+    const metaRow = el('div', { class: 'msg-meta' });
+    if (m.mine) {
+      const enc = el('span', { class: 'msg-encrypted-tag' },
+        el('span', { html: icons.lock }), 'E2EE'
+      );
+      const statusIcon = m.status === 'read' ? icons.checkcheck : m.status === 'delivered' ? icons.checkcheck : icons.check;
+      const statusSpan = el('span', {
+        class: `msg-status ${m.status}`,
+        html: statusIcon
+      });
+      metaRow.append(enc, el('span', { class: 'mono fs-10 text-muted' }, m.time), statusSpan);
+    } else {
+      metaRow.appendChild(el('span', { class: 'mono fs-10 text-muted' }, m.time));
+    }
+
+    wrap.append(bubble, metaRow);
+    row.appendChild(wrap);
+    area.appendChild(row);
+  });
+
+  // Typing indicator if running CIC
+  if (c.cicStatus === 'running') {
+    const tyRow = el('div', { class: 'msg-row' });
+    const tyAv = el('div', { class: 'msg-avatar-sm' }, c.initials.charAt(0));
+    const tyBubble = el('div', { class: 'msg-bubble theirs', style: 'padding:10px 14px' });
+    const ind = el('div', { class: 'typing-indicator' });
+    [0,1,2].forEach(i => {
+      const d = el('div', { class: 'typing-dot', style: `animation-delay:${i*0.2}s` });
+      ind.appendChild(d);
+    });
+    tyBubble.appendChild(ind);
+    tyRow.append(tyAv, tyBubble);
+    area.appendChild(tyRow);
+  }
+
+  // Scroll to bottom
+  setTimeout(() => { area.scrollTop = area.scrollHeight; }, 0);
+  return area;
+}
+
+function renderComposer(c) {
+  const blocked = c.cicStatus !== 'pass';
+  const comp    = el('div', { class: 'composer' });
+
+  const encBadge = el('div', { class: 'composer-enc-badge' },
+    el('span', { html: icons.lock }),
+    el('span', {}, blocked ? 'CIC REQUIRED BEFORE SENDING' : 'AES-256-GCM + CHACHA20 · FORWARD SECRET · SEALED SENDER')
+  );
+
+  const row  = el('div', { class: 'composer-row' });
+  const wrap = el('div', { class: `composer-input-wrap${blocked ? ' blocked' : ''}` });
+  const inp  = el('textarea', {
+    class: 'composer-input',
+    placeholder: blocked ? 'Complete CIC check to unlock messaging…' : 'Write an encrypted message…',
+    rows: '1',
+    disabled: blocked ? 'true' : undefined,
+    onInput: e => { state.composerText = e.target.value; e.target.style.height='auto'; e.target.style.height=e.target.scrollHeight+'px'; },
+    onKeydown: e => { if (e.key==='Enter'&&!e.shiftKey&&!blocked) { e.preventDefault(); sendMsg(c); } },
+  });
+
+  const actions = el('div', { class: 'composer-actions' });
+  const attachBtn = el('button', { class: 'btn btn-icon', disabled: blocked ? 'true': undefined, title: 'Attach file' },
+    el('span', { style:'font-size:14px' }, '📎')
+  );
+  actions.appendChild(attachBtn);
+
+  wrap.append(inp, actions);
+
+  const sendBtn = el('button', {
+    class: 'btn-send', disabled: blocked ? 'true' : undefined,
+    html: icons.send,
+    onClick: () => { if (!blocked) sendMsg(c); }
+  });
+
+  row.append(wrap, sendBtn);
+  comp.append(encBadge, row);
+  return comp;
+}
+
+function sendMsg(c) {
+  const text = state.composerText.trim();
+  if (!text) return;
+
+  c.messages.push({
+    id: ++state.msgCounter,
+    mine: true, text,
+    time: new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }),
+    status: 'sent',
+  });
+  c.lastMsg  = text;
+  c.lastTime = 'Now';
+  state.composerText = '';
+
+  // Simulate delivery
+  setTimeout(() => {
+    const msg = c.messages[c.messages.length - 1];
+    if (msg) msg.status = 'delivered';
+    render();
+  }, 800);
+
+  render();
+}
+
+// ─── Welcome pane ─────────────────────────────────────────────────────────
+function renderWelcome() {
+  const pane = el('div', { class: 'welcome-pane' });
+  const logo = el('div', { class: 'welcome-logo' }, '⬡');
+  const title= el('div', { class: 'welcome-title' }, 'UV — UltraViolet');
+  const sub  = el('p',   { class: 'welcome-sub'   }, 'Select a conversation or add a contact to begin. Every session undergoes a 6-stage Channel Integrity Check before any payload is transmitted.');
+  const badges = el('div', { class: 'welcome-badges' });
+  ['E2EE','P2P CIC','Post-Quantum','Sealed Sender','Zero Knowledge','Forward Secret'].forEach((b,i) =>
+    badges.appendChild(el('span', { class: `welcome-badge ${i < 3 ? 'lit' : ''}` }, b))
+  );
+  pane.append(logo, title, sub, badges);
+  return pane;
+}
+
+// ─── Safety Numbers Modal ──────────────────────────────────────────────────
+function renderSafetyModal() {
+  const c = state.activeContact;
+  const overlay = el('div', { class: 'modal-overlay', onClick: e => { if(e.target===overlay){state.showSafetyNumbers=false;render();} } });
+  const modal = el('div', { class: 'modal' });
+  const title = el('div', { class: 'modal-title' }, '⬡ SAFETY NUMBERS');
+  const body  = el('div', { class: 'modal-body' },
+    `Verify these numbers with ${c?.displayName || 'your contact'} through a trusted out-of-band channel (phone, in-person). If they match, your conversation is secure.`
+  );
+  const nums = el('div', { class: 'safety-numbers' },
+    '73421 84932\n19283 74651\n29384 73621\n82736 49102\n73849 20183\n91827 36495'
+  );
+  const actions = el('div', { class: 'modal-actions' });
+  const closeBtn = el('button', { class: 'btn btn-ghost', onClick: () => { state.showSafetyNumbers=false; render(); } }, 'Close');
+  actions.appendChild(closeBtn);
+  modal.append(title, body, nums, actions);
+  overlay.appendChild(modal);
+  return overlay;
+}
+
+// ─── Add Contact Modal ────────────────────────────────────────────────────
+function renderAddContactModal() {
+  const overlay = el('div', { class: 'modal-overlay', onClick: e => { if(e.target===overlay){state.showAddContact=false;render();} } });
+  const modal = el('div', { class: 'modal' });
+  const title = el('div', { class: 'modal-title' }, '+ ADD CONTACT');
+  const body  = el('div', { class: 'modal-body' }, 'Enter a UV address (uv1:…) to add a contact. A CIC handshake will be initiated automatically.');
+  const addrSect = el('div', { class: 'auth-section' },
+    el('label', { class: 'auth-label' }, 'UV ADDRESS'),
+    el('input', {
+      class: 'auth-input mono', type:'text', placeholder:'uv1:…',
+      style:'font-size:11px',
+      onInput: e => { state.newContactAddr = e.target.value; }
+    })
+  );
+  const actions = el('div', { class: 'modal-actions' });
+  const cancelBtn = el('button', { class: 'btn btn-ghost', onClick: () => { state.showAddContact=false; render(); } }, 'Cancel');
+  const addBtn = el('button', {
+    class: 'btn btn-primary',
+    onClick: () => {
+      const addr = state.newContactAddr.trim();
+      if (addr.startsWith('uv1:') && addr.length > 10) {
+        const initials = addr.slice(4,6).toUpperCase();
+        state.contacts.push({
+          uvAddress:   addr,
+          displayName: addr.slice(4, 14) + '…',
+          initials,
+          cicStatus:   'pending',
+          cicStage:    0,
+          unread:      0,
+          lastMsg:     'CIC check required',
+          lastTime:    'Now',
+          messages:    [],
+        });
+        state.showAddContact = false;
+        render();
+      }
+    }
+  }, 'Add & Start CIC');
+  actions.append(cancelBtn, addBtn);
+  modal.append(title, body, addrSect, actions);
+  overlay.appendChild(modal);
+  return overlay;
+}
+
+// ─── Initial render ────────────────────────────────────────────────────────
+render();
+
+// Simulate WS connect after 1.5s
+setTimeout(() => { state.wsConnected = true; render(); }, 1500);
+</script>
+</body>
+</html>
