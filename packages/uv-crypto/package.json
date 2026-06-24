@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "description": "UV cryptographic primitives",
   "main": "src/index.js",
-  "scripts": { "test": "node src/test/run-all.js" },
+  "scripts": {
+    "test": "node src/test/run-all.js",
+    "build": "echo \"Building crypto module...\" && mkdir -p dist && cp -r src/* dist/"
+  },
   "dependencies": {
     "tweetnacl": "^1.0.3",
     "tweetnacl-util": "^0.15.1",
